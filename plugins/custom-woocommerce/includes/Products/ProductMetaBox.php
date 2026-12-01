@@ -71,6 +71,13 @@ class ProductMetaBox
             'cwc_product_nonce'
         );
 
+        // Get the current product image.
+        $product_image_id = get_post_thumbnail_id($post->ID);
+
+        $product_image_url = $product_image_id
+            ? wp_get_attachment_image_url($product_image_id, 'medium')
+            : '';
+
         // Get the current product type.
         $product_type = get_post_meta(
             $post->ID,
@@ -108,6 +115,48 @@ class ProductMetaBox
                 </option>
             <?php endforeach; ?>
         </select>
+
+        <div class="cwc-product-image-field">
+        <p>
+            <strong>
+                <?php esc_html_e('Product Image', 'custom-woocommerce'); ?>
+            </strong>
+        </p>
+
+        <div id="cwc-product-image-preview">
+            <?php if ($product_image_url) : ?>
+                <img
+                    src="<?php echo esc_url($product_image_url); ?>"
+                    alt=""
+                    style="max-width: 150px; height: auto;"
+                >
+            <?php endif; ?>
+        </div>
+
+        <input
+            type="hidden"
+            id="cwc_product_image_id"
+            name="cwc_product_image_id"
+            value="<?php echo esc_attr($product_image_id); ?>"
+        >
+
+        <button
+            type="button"
+            class="button"
+            id="cwc-upload-product-image"
+        >
+            <?php esc_html_e('Select Product Image', 'custom-woocommerce'); ?>
+        </button>
+
+        <button
+            type="button"
+            class="button"
+            id="cwc-remove-product-image"
+            <?php disabled(!$product_image_id); ?>
+        >
+            <?php esc_html_e('Remove Image', 'custom-woocommerce'); ?>
+        </button>
+    </div>
         
         
 
@@ -248,6 +297,12 @@ class ProductMetaBox
         </div>
 
         <?php
+                $product_attribute_meta_box = new ProductAttributeMetaBox();
+                $product_attribute_meta_box->render($post);
+            ?>
+
+
+        <?php
     }
 
 
@@ -281,7 +336,7 @@ class ProductMetaBox
 
         $product_type = isset($_POST['cwc_product_type'])
             ? sanitize_text_field(wp_unslash($_POST['cwc_product_type']))
-            : 'simple';
+            : get_post_meta($post_id, '_cwc_product_type', true);
 
         if (!ProductType::is_valid($product_type)) {
             $product_type = 'simple';
@@ -292,6 +347,22 @@ class ProductMetaBox
             '_cwc_product_type',
             $product_type
         );
+
+        // Save product featured image.
+        if (isset($_POST['cwc_product_image_id'])) {
+            $image_id = absint(
+                wp_unslash($_POST['cwc_product_image_id'])
+            );
+
+            if (
+                $image_id &&
+                wp_attachment_is_image($image_id)
+            ) {
+                set_post_thumbnail($post_id, $image_id);
+            } else {
+                delete_post_thumbnail($post_id);
+            }
+        }
         
         if ($product_type === 'simple') {
         

@@ -33,11 +33,13 @@ class ProductPostType
                 ],
                 'public'       => true,
                 'show_in_rest' => true,
-                'has_archive'  => true,
+                'has_archive'  => false,
                 'rewrite'      => [
-                    'slug' => 'shop',
+                    'slug'       => 'products',
+                    'with_front' => false,
                 ],
                 'menu_icon'    => 'dashicons-cart',
+                'menu_position' => 57,
                 'supports'     => [
                     'title',
                     'editor',

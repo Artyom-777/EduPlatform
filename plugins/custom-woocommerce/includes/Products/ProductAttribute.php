@@ -86,14 +86,28 @@ class ProductAttribute
         return $sanitized;
     }
 
+   
     /**
      * Save product attributes.
      */
     public function save_attributes(
         int $product_id,
-        array $attributes
+        array $attributes,
+        string $product_type = ''
     ): bool {
         if (get_post_type($product_id) !== 'cwc_product') {
+            return false;
+        }
+
+        if ($product_type === '') {
+            $product_type = get_post_meta(
+                $product_id,
+                '_cwc_product_type',
+                true
+            );
+        }
+
+        if (!in_array($product_type, ['simple', 'variable'], true)) {
             return false;
         }
 
@@ -101,7 +115,7 @@ class ProductAttribute
 
         update_post_meta(
             $product_id,
-            '_cwc_product_attributes',
+            $this->get_attributes_meta_key($product_type),
             $sanitized
         );
 
@@ -117,11 +131,44 @@ class ProductAttribute
             return [];
         }
 
+        $product_type = get_post_meta(
+            $product_id,
+            '_cwc_product_type',
+            true
+        );
+
+        if (!in_array($product_type, ['simple', 'variable'], true)) {
+            return [];
+        }
+
+        $meta_key = $this->get_attributes_meta_key($product_type);
+
         $attributes = get_post_meta(
+            $product_id,
+            $meta_key,
+            true
+        );
+
+     // Migrate legacy attributes only once to the current product type.
+    if (!metadata_exists('post', $product_id, $meta_key)) {
+        $legacy_attributes = get_post_meta(
             $product_id,
             '_cwc_product_attributes',
             true
         );
+
+        if (is_array($legacy_attributes)) {
+            update_post_meta(
+                $product_id,
+                $meta_key,
+                $legacy_attributes
+            );
+
+            $attributes = $legacy_attributes;
+        } else {
+            $attributes = [];
+        }
+    }
 
         if (!is_array($attributes)) {
             return [];
@@ -165,16 +212,27 @@ class ProductAttribute
     }
 
     /**
-     * Get one global attribute.
+     * Get the correct meta key for the product type.
      */
-    private function get_global_attribute(int $attribute_id): ?array
+    private function get_attributes_meta_key(string $product_type): string
     {
-        foreach ($this->repository->get_attributes() as $attribute) {
-            if ((int) $attribute['attribute_id'] === $attribute_id) {
-                return $attribute;
-            }
-        }
-
-        return null;
+        return $product_type === 'variable'
+            ? '_cwc_variable_product_attributes'
+            : '_cwc_simple_product_attributes';
     }
-}
+
+
+        /**
+         * Get one global attribute.
+         */
+        private function get_global_attribute(int $attribute_id): ?array
+        {
+            foreach ($this->repository->get_attributes() as $attribute) {
+                if ((int) $attribute['attribute_id'] === $attribute_id) {
+                    return $attribute;
+                }
+            }
+
+            return null;
+        }
+    }

@@ -17,6 +17,13 @@ use CustomWooCommerce\Products\ProductVariationMeta;
 use CustomWooCommerce\Products\ProductVariationMetaBox;
 use CustomWooCommerce\Products\ProductAttributeMetaBox;
 use CustomWooCommerce\Admin\AttributeAdminPage;
+use CustomWooCommerce\Admin\CommerceAdminPage;
+use CustomWooCommerce\Frontend\ProductCatalogTemplate;
+use CustomWooCommerce\Frontend\ProductQuickView;
+use CustomWooCommerce\Cart\SessionManager;
+use CustomWooCommerce\Cart\Cart;
+use CustomWooCommerce\Cart\CartController;
+use CustomWooCommerce\Frontend\CartPageTemplate;
 
 defined('ABSPATH') || exit;
 
@@ -27,6 +34,7 @@ class Plugin
      */
     private HookManager $hook_manager;
     private AssetManager $asset_manager;
+    private ?Cart $cart = null;
 
     /**
      * Constructor.
@@ -214,6 +222,13 @@ class Plugin
             'register'
         );
 
+        // Register variation deletion AJAX handler.
+        $this->hook_manager->add_action(
+            'wp_ajax_cwc_delete_variation',
+            $product_variation_meta_box,
+            'delete_variation_ajax'
+        );
+
         $this->hook_manager->add_action(
             'admin_post_cwc_create_variation',
             $product_variation_meta_box,
@@ -227,12 +242,6 @@ class Plugin
         );
 
         $product_attribute_meta_box = new ProductAttributeMetaBox();
-        $this->hook_manager->add_action(
-            'add_meta_boxes',
-            $product_attribute_meta_box,    
-            'register'
-        );
-
         $this->hook_manager->add_action(
             'save_post_cwc_product',
             $product_attribute_meta_box,
@@ -260,6 +269,105 @@ class Plugin
             $attribute_admin_page,
             'create_term'
         );
+
+        $commerce_admin_page = new CommerceAdminPage();
+        $this->hook_manager->add_action(
+            'admin_menu',
+            $commerce_admin_page,
+            'register_menu'
+        );
+
+      
+        $product_catalog_template = new ProductCatalogTemplate();
+
+        // Register Product Catalog page template.
+        $this->hook_manager->add_filter(
+            'theme_page_templates',
+            $product_catalog_template,
+            'register_page_template'
+        );
+
+        // Load Product Catalog template.
+        $this->hook_manager->add_filter(
+            'template_include',
+            $product_catalog_template,
+            'load_page_template'
+        );
+
+        // Initialize Cart session.
+        $session_manager = new SessionManager();
+
+        $this->hook_manager->add_action(
+            'init',
+            $session_manager,
+            'initialize',
+            1
+        );
+
+        // Create Cart instance.
+        $this->cart = new Cart($session_manager);
+
+        // Initialize Cart page template only after Cart exists.
+        $cart_page_template = new CartPageTemplate($this->cart);
+
+        // Register Cart page template.
+        $this->hook_manager->add_filter(
+            'theme_page_templates',
+            $cart_page_template,
+            'register_page_template'
+        );
+
+        // Load Cart page template.
+        $this->hook_manager->add_filter(
+            'template_include',
+            $cart_page_template,
+            'load_page_template'
+        );
+
+        // Initialize Cart Controller.
+        $cart_controller = new CartController($this->cart);
+
+        // Add to Cart.
+        $this->hook_manager->add_action(
+            'wp_ajax_cwc_add_to_cart',
+            $cart_controller,
+            'add_to_cart'
+        );
+
+        $this->hook_manager->add_action(
+            'wp_ajax_nopriv_cwc_add_to_cart',
+            $cart_controller,
+            'add_to_cart'
+        );
+
+        // Update Cart.
+        $this->hook_manager->add_action(
+            'wp_ajax_cwc_update_cart',
+            $cart_controller,
+            'update_cart'
+        );
+
+        $this->hook_manager->add_action(
+            'wp_ajax_nopriv_cwc_update_cart',
+            $cart_controller,
+            'update_cart'
+        );
+
+        // Remove Cart Item.
+        $this->hook_manager->add_action(
+            'wp_ajax_cwc_remove_from_cart',
+            $cart_controller,
+            'remove_from_cart'
+        );
+
+        $this->hook_manager->add_action(
+            'wp_ajax_nopriv_cwc_remove_from_cart',
+            $cart_controller,
+            'remove_from_cart'
+        );
+
+        new ProductQuickView();
+
 
     }
 

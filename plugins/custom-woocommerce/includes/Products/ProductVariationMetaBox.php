@@ -71,7 +71,12 @@ class ProductVariationMetaBox
             $post->ID
         );
 
-        echo '<div id="cwc-product-variations">';
+        echo '<div
+            id="cwc-product-variations"
+            data-ajax-url="' . esc_url(admin_url('admin-ajax.php')) . '"
+            data-nonce="' . esc_attr(wp_create_nonce('cwc_delete_variation')) . '"
+            data-product-id="' . esc_attr($post->ID) . '"
+        >';
 
         echo '<h3>';
         esc_html_e('Existing Variations', 'custom-woocommerce');
@@ -93,6 +98,7 @@ class ProductVariationMetaBox
             echo '<th>' . esc_html__('Regular Price', 'custom-woocommerce') . '</th>';
             echo '<th>' . esc_html__('Sale Price', 'custom-woocommerce') . '</th>';
             echo '<th>' . esc_html__('Stock', 'custom-woocommerce') . '</th>';
+            echo '<th>' . esc_html__('Actions', 'custom-woocommerce') . '</th>';
 
             echo '</tr></thead><tbody>';
 
@@ -136,6 +142,18 @@ class ProductVariationMetaBox
                 echo esc_html($variation['stock_status']);
                 echo '</td>';
 
+                echo '<td>';
+
+                echo '<button
+                    type="button"
+                    class="button button-link-delete cwc-delete-variation"
+                    data-variation-id="' . esc_attr($variation['id']) . '"
+                >';
+                esc_html_e('Delete', 'custom-woocommerce');
+                echo '</button>';
+
+                echo '</td>';
+                
                 echo '</tr>';
             }
 
@@ -302,6 +320,67 @@ class ProductVariationMetaBox
                         </td>
                     </tr>
 
+                    <tr>
+                        <th>
+                            <label>
+                                <?php esc_html_e('Variation Image', 'custom-woocommerce'); ?>
+                            </label>
+                        </th>
+                        <td>
+                            <div id="cwc-variation-image-preview"></div>
+
+                            <input
+                                type="hidden"
+                                id="cwc-variation-image-id"
+                                name="variation_image_id"
+                                value=""
+                            >
+
+                            <button
+                                type="button"
+                                class="button"
+                                id="cwc-upload-variation-image"
+                            >
+                                <?php esc_html_e('Select Variation Image', 'custom-woocommerce'); ?>
+                            </button>
+
+                            <button
+                                type="button"
+                                class="button"
+                                id="cwc-remove-variation-image"
+                                disabled
+                            >
+                                <?php esc_html_e('Remove Image', 'custom-woocommerce'); ?>
+                            </button>
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <th>
+                            <label>
+                                <?php esc_html_e('Variation Gallery', 'custom-woocommerce'); ?>
+                            </label>
+                        </th>
+                        <td>
+                            <div id="cwc-variation-gallery-preview"></div>
+
+                            <input
+                                type="hidden"
+                                id="cwc-variation-gallery-ids"
+                                name="variation_gallery_ids"
+                                value=""
+                            >
+
+                            <button
+                                type="button"
+                                class="button"
+                                id="cwc-upload-variation-gallery"
+                            >
+                                <?php esc_html_e('Add Variation Images', 'custom-woocommerce'); ?>
+                            </button>
+                        </td>
+                    </tr>
+
                 </tbody>
             </table>
 
@@ -317,6 +396,68 @@ class ProductVariationMetaBox
         <?php
 
         echo '</div>';
+    }
+
+    /**
+     * Handle variation deletion via AJAX.
+     */
+    public function delete_variation_ajax(): void
+    {
+        check_ajax_referer('cwc_delete_variation', 'nonce');
+
+        $variation_id = isset($_POST['variation_id'])
+            ? absint($_POST['variation_id'])
+            : 0;
+
+        if (!$variation_id) {
+            wp_send_json_error([
+                'message' => __('Invalid variation ID.', 'custom-woocommerce'),
+            ], 400);
+        }
+
+        if (!current_user_can('delete_post', $variation_id)) {
+            wp_send_json_error([
+                'message' => __('You are not allowed to delete this variation.', 'custom-woocommerce'),
+            ], 403);
+        }
+
+        if (get_post_type($variation_id) !== 'cwc_variation') {
+            wp_send_json_error([
+                'message' => __('Invalid variation.', 'custom-woocommerce'),
+            ], 400);
+        }
+
+        $product_id = isset($_POST['product_id'])
+            ? absint($_POST['product_id'])
+            : 0;
+
+        $parent_product_id = absint(
+            get_post_meta($variation_id, '_cwc_parent_product_id', true)
+        );
+
+        if (
+            !$product_id ||
+            $parent_product_id !== $product_id ||
+            get_post_type($product_id) !== 'cwc_product' ||
+            !current_user_can('edit_post', $product_id)
+        ) {
+            wp_send_json_error([
+                'message' => __('Invalid product or insufficient permissions.', 'custom-woocommerce'),
+            ], 403);
+}
+
+        $deleted = $this->variation->delete_variation($variation_id);
+
+        if (!$deleted) {
+            wp_send_json_error([
+                'message' => __('Variation could not be deleted.', 'custom-woocommerce'),
+            ], 500);
+        }
+
+        wp_send_json_success([
+            'variation_id' => $variation_id,
+            'message' => __('Variation deleted successfully.', 'custom-woocommerce'),
+        ]);
     }
 
 
@@ -400,6 +541,39 @@ public function create_variation(): void
 
             $this->redirect_with_notice($product_id, 'validation_failed');
         }
+
+    // Save variation main image.
+    $image_id = isset($_POST['variation_image_id'])
+    ? absint(wp_unslash($_POST['variation_image_id']))
+    : 0;
+
+    if ($image_id && wp_attachment_is_image($image_id)) {
+    update_post_meta(
+        $variation_id,
+        '_cwc_variation_image_id',
+        $image_id
+    );
+    }
+
+    // Save variation gallery images.
+    $gallery_ids_raw = isset($_POST['variation_gallery_ids'])
+    ? sanitize_text_field(wp_unslash($_POST['variation_gallery_ids']))
+    : '';
+
+    $gallery_ids = array_filter(
+    array_map('absint', explode(',', $gallery_ids_raw)),
+    static function ($attachment_id) {
+        return $attachment_id > 0 && wp_attachment_is_image($attachment_id);
+    }
+    );
+
+    $gallery_ids = array_values(array_unique($gallery_ids));
+
+    update_post_meta(
+    $variation_id,
+    '_cwc_variation_gallery',
+    $gallery_ids
+    );
 
         $this->redirect_with_notice($product_id, 'created');
     }

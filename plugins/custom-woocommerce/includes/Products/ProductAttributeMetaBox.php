@@ -37,6 +37,16 @@ class ProductAttributeMetaBox
      */
     public function render(\WP_Post $post): void
     {
+        $product_type = get_post_meta(
+            $post->ID,
+            '_cwc_product_type',
+            true
+        );
+        
+        $input_type = $product_type === 'simple'
+            ? 'radio'
+            : 'checkbox';
+
         $attributes = $this->product_attribute->get_attributes($post->ID);
         $global_attributes = $this->repository->get_attributes();
 
@@ -132,15 +142,22 @@ class ProductAttributeMetaBox
 
         <label class="cwc-option-item">
 
+        <?php
+            $is_selected = $input_type === 'radio'
+                ? (int) $term['term_id'] === (int) ($selected_term_ids[0] ?? 0)
+                : in_array(
+                    (int) $term['term_id'],
+                    $selected_term_ids,
+                    true
+                );
+            ?>
+
             <input
-                type="checkbox"
+                type="<?php echo esc_attr($input_type); ?>"
                 name="cwc_attributes[<?php echo esc_attr($index); ?>][options][]"
                 value="<?php echo esc_attr($term['term_id']); ?>"
-                <?php checked(
-                    in_array((int) $term['term_id'], $selected_term_ids, true)
-                ); ?>
+                <?php checked($is_selected); ?>
             >
-
             <span>
                 <?php echo esc_html($term['name']); ?>
             </span>
@@ -258,9 +275,14 @@ class ProductAttributeMetaBox
             }
         }
 
+        $product_type = isset($_POST['cwc_product_type'])
+            ? sanitize_key(wp_unslash($_POST['cwc_product_type']))
+            : get_post_meta($post_id, '_cwc_product_type', true);
+        
         $this->product_attribute->save_attributes(
             $post_id,
-            $attributes
+            $attributes,
+            $product_type
         );
     }
 }
