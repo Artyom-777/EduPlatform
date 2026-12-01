@@ -58,6 +58,8 @@ class Cart
             true
         );
 
+        $variation = null;
+
         if ($product_type === '') {
             $product_type = 'simple';
         }
@@ -109,16 +111,18 @@ class Cart
             : 0;
 
         $new_quantity = $current_quantity + $quantity;
-
+        
         // Validate the total quantity already in the cart.
         if ($product_type === 'simple') {
             if (!$this->has_stock($product_id, $new_quantity)) {
                 return false;
             }
-        } else {
+        } elseif ($product_type === 'variable' && is_array($variation)) {
             if (!$this->has_variation_stock($variation, $new_quantity)) {
                 return false;
             }
+        } else {
+            return false;
         }
 
         $items[$cart_item_key] = [
