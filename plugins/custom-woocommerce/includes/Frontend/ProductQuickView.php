@@ -140,7 +140,10 @@ class ProductQuickView
             $variation_data[] = $variation;
         }
 
-        $product_attributes = $this->product_attribute->get_attributes($product_id);
+        $product_attributes = $this->product_attribute->get_attributes(
+            $product_id,
+            'simple'
+        );
 
         $visible_attributes = [];
         

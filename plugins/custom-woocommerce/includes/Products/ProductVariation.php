@@ -478,4 +478,35 @@ class ProductVariation
         return false;
     }
 
+    public function delete_product_variations(
+        int $post_id,
+        \WP_Post $post
+    ): void {
+        // Only handle parent products.
+        if ($post->post_type !== 'cwc_product') {
+            return;
+        }
+    
+        // Find variations belonging to this product.
+        $variation_ids = get_posts([
+            'post_type'      => 'cwc_variation',
+            'post_status'    => 'any',
+            'posts_per_page' => -1,
+            'fields'         => 'ids',
+            'meta_query'     => [
+                [
+                    'key'     => '_cwc_parent_product_id',
+                    'value'   => $post_id,
+                    'compare' => '=',
+                    'type'    => 'NUMERIC',
+                ],
+            ],
+        ]);
+    
+        // Permanently delete all related variations.
+        foreach ($variation_ids as $variation_id) {
+            $this->delete_variation((int) $variation_id);
+        }
+    }
+
 }

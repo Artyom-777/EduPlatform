@@ -13,12 +13,23 @@ get_header();
             <?php esc_html_e('Checkout', 'custom-woocommerce'); ?>
         </h1>
 
-        <div class="cwc-checkout-content">
+        <form
+            class="cwc-checkout-form"
+            id="cwc-checkout-form"
+            method="post"
+        >
+        
+        <input
+            type="hidden"
+            name="ship_to_different_address"
+            id="ship-to-different-address"
+            value="0"
+        >
 
-            <!-- Checkout Form -->
-            <div class="cwc-checkout-form-wrapper">
+            <div class="cwc-checkout-content">
 
-                <form class="cwc-checkout-form">
+                <!-- Billing and Shipping -->
+                <div class="cwc-checkout-form-wrapper">
 
                     <!-- Billing Details -->
                     <section class="cwc-checkout-section cwc-billing-section">
@@ -189,19 +200,26 @@ get_header();
                             <?php esc_html_e('Shipping Details', 'custom-woocommerce'); ?>
                         </h2>
 
-                        <label class="cwc-checkbox-group">
-                            <input
-                                type="checkbox"
-                                name="ship_to_different_address"
-                                value="1"
-                            >
-
+                        <button
+                            type="button"
+                            class="cwc-shipping-toggle"
+                            aria-expanded="false"
+                            aria-controls="cwc-shipping-fields"
+                        >
                             <span>
                                 <?php esc_html_e('Ship to a different address?', 'custom-woocommerce'); ?>
                             </span>
-                        </label>
 
-                        <div class="cwc-shipping-fields">
+                            <span class="cwc-shipping-toggle-icon" aria-hidden="true">
+                                +
+                            </span>
+                        </button>
+
+                        <div
+                            class="cwc-shipping-fields"
+                            id="cwc-shipping-fields"
+                            hidden
+                        >
 
                             <div class="cwc-form-row">
 
@@ -313,27 +331,56 @@ get_header();
 
                     </section>
 
-                </form>
-
-            </div>
-
-            <!-- Order Summary -->
-            <aside class="cwc-checkout-summary">
-
-                <h2>
-                    <?php esc_html_e('Your Order', 'custom-woocommerce'); ?>
-                </h2>
-
-                <div class="cwc-checkout-summary-content">
-                    <?php esc_html_e('Order details will appear here.', 'custom-woocommerce'); ?>
                 </div>
 
-            </aside>
+                <!-- Order Summary and Payment -->
+                <aside class="cwc-checkout-summary">
 
-        </div>
+                    <h2>
+                        <?php esc_html_e('Your Order', 'custom-woocommerce'); ?>
+                    </h2>
 
-    </div>
-</div>
+                    <div class="cwc-checkout-summary-content">
+                        <?php esc_html_e('Order details will appear here.', 'custom-woocommerce'); ?>
+                    </div>
+
+                    <!-- Payment Details -->
+                    <section class="cwc-checkout-section cwc-payment-section">
+
+                        <h2>
+                            <?php esc_html_e('Payment', 'custom-woocommerce'); ?>
+                        </h2>
+
+                        <div
+                            id="cwc-payment-element"
+                            class="cwc-payment-element"
+                        ></div>
+
+                        <div
+                            id="cwc-payment-message"
+                            class="cwc-payment-message"
+                            role="alert"
+                            aria-live="polite"
+                        ></div>
+
+                        <button
+                            type="submit"
+                            id="cwc-place-order"
+                            class="cwc-place-order-button"
+                            disabled
+                        >
+                            <?php esc_html_e('Pay Now', 'custom-woocommerce'); ?>
+                        </button>
+
+                    </section>
+
+                </aside>
+
+            </div><!-- .cwc-checkout-content -->
+
+        </form>
+
+    </div><!-- .cwc-checkout-container -->
+</div><!-- .cwc-checkout-page -->
 
 <?php get_footer(); ?>
-

@@ -265,8 +265,9 @@
         
                 mainProductButton.classList.add('is-active');
         
-                // Restore main product information.
+                // Restore main product information and attributes.
                 renderProduct(product);
+                renderAttributes(product.attributes || []);
             });
         
             variationsContainer.appendChild(mainProductButton);
@@ -298,13 +299,13 @@
                         .querySelectorAll('button')
                         .forEach(item => item.classList.remove('is-active'));
         
-                    button.classList.add('is-active');
-        
-                    updateMainImage(
-                        variation.image_url || product.image_url,
-                        product.title
-                    );
-        
+                        button.classList.add('is-active');
+
+                        updateMainImage(
+                            variation.image_url || product.image_url,
+                            product.title
+                        ); 
+
                     renderPrice(
                         price,
                         variation.regular_price,
@@ -367,12 +368,7 @@
                 renderProduct(product);
                 renderVariations(variations, product);
                 
-                // Show first variation attributes without selecting it.
-                if (variations.length > 0) {
-                    renderAttributes(variations[0].attribute_labels || []);
-                } else {
-                    renderAttributes(product.attributes || []);
-                }
+                renderAttributes(product.attributes || []);
                 
                 openModal();
 
@@ -385,7 +381,7 @@
         /**
          * Product card click.
          */
-        document.addEventListener('click', function (event) {
+document.addEventListener('click', function (event) {
             const productButton = event.target.closest(
                 '.cwc-product-quick-view'
             );
@@ -444,3 +440,26 @@
         container.classList.add('cwc-stock-' + status);
     }
     })();
+
+    // Toggle shipping address form.
+document.addEventListener('click', function (event) {
+    const toggle = event.target.closest('.cwc-shipping-toggle');
+
+    if (!toggle) {
+        return;
+    }
+
+    const fields = document.getElementById('cwc-shipping-fields');
+
+    if (!fields) {
+        return;
+    }
+
+    const isExpanded = toggle.getAttribute('aria-expanded') === 'true';
+
+    document.querySelector('#ship-to-different-address').value =
+    isExpanded ? '1' : '0'; 
+
+    toggle.setAttribute('aria-expanded', String(!isExpanded));
+    fields.hidden = isExpanded;
+});

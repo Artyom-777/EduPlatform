@@ -980,3 +980,28 @@
     font-size: 26px;
   }
 }
+.cwc-shipping-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 16px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.cwc-shipping-toggle .cwc-shipping-toggle-icon {
+  font-size: 22px;
+  transition: transform 0.2s ease;
+}
+.cwc-shipping-toggle[aria-expanded=true] .cwc-shipping-toggle-icon {
+  transform: rotate(45deg);
+}
+
+.cwc-shipping-fields[hidden] {
+  display: none;
+}

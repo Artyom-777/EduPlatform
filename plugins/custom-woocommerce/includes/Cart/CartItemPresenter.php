@@ -19,15 +19,16 @@ class CartItemPresenter
     }
 
     /**
- * Prepare cart item data for frontend display.
- */
-public function prepare_item(array $cart_item): ?array
-{
+     * Prepare cart item data for frontend display.
+     */
+    public function prepare_item(array $cart_item): ?array
+    {
     $product_id = absint($cart_item['product_id'] ?? 0);
     $variation_id = absint($cart_item['variation_id'] ?? 0);
     $quantity = absint($cart_item['quantity'] ?? 0);
 
     if ($product_id <= 0 || $quantity <= 0) {
+        error_log('CWC Cart Debug: Invalid product_id or quantity.');
         return null;
     }
 
@@ -38,6 +39,11 @@ public function prepare_item(array $cart_item): ?array
         $product->post_type !== 'cwc_product' ||
         $product->post_status !== 'publish'
     ) {
+        error_log(
+            'CWC Cart Debug: Product unavailable. Product ID: ' .
+            $product_id
+        );
+    
         return null;
     }
 
@@ -51,15 +57,21 @@ public function prepare_item(array $cart_item): ?array
         $variation = $this->product_variation->get_variation(
             $variation_id
         );
-
-        $stock_quantity = $variation['stock_quantity'] ?? null;
-
+    
         if (
             !$variation ||
             (int) $variation['parent_product_id'] !== $product_id
         ) {
+            error_log(
+                'CWC Cart Debug: Invalid variation. Product ID: ' .
+                $product_id .
+                ', Variation ID: ' . $variation_id
+            );
+        
             return null;
         }
+    
+        $stock_quantity = $variation['stock_quantity'] ?? null;
 
         $regular_price = (string) $variation['regular_price'];
         $sale_price = (string) $variation['sale_price'];
@@ -109,15 +121,41 @@ public function prepare_item(array $cart_item): ?array
             );
         }
     }
-
     if ($active_price === '' || !is_numeric($active_price)) {
+        error_log(
+            'CWC Cart Debug: Invalid active price. Product ID: ' .
+            $product_id .
+            ', Active price: ' . var_export($active_price, true)
+        );
+    
         return null;
     }
 
-    $image_url = get_the_post_thumbnail_url(
-        $product_id,
-        'thumbnail'
-    );
+    $image_url = '';
+
+    if ($variation_id > 0) {
+        $variation_image_id = absint(
+            get_post_meta(
+                $variation_id,
+                '_cwc_variation_image_id',
+                true
+            )
+        );
+    
+        if ($variation_image_id) {
+            $image_url = wp_get_attachment_image_url(
+                $variation_image_id,
+                'thumbnail'
+            );
+        }
+    }
+    
+    if (!$image_url) {
+        $image_url = get_the_post_thumbnail_url(
+            $product_id,
+            'thumbnail'
+        );
+    }
 
     return [
         'product_id' => $product_id,

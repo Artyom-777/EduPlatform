@@ -125,17 +125,21 @@ class ProductAttribute
     /**
      * Get product attributes.
      */
-    public function get_attributes(int $product_id): array
-    {
+    public function get_attributes(
+        int $product_id,
+        ?string $product_type = null
+    ): array {
         if (get_post_type($product_id) !== 'cwc_product') {
             return [];
         }
 
-        $product_type = get_post_meta(
-            $product_id,
-            '_cwc_product_type',
-            true
-        );
+        if ($product_type === null) {
+            $product_type = get_post_meta(
+                $product_id,
+                '_cwc_product_type',
+                true
+            );
+        }
 
         if (!in_array($product_type, ['simple', 'variable'], true)) {
             return [];

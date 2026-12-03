@@ -1,0 +1,9 @@
+
+{
+    "config": {
+        "autoloader-suffix": "CustomWooCommerce"
+    },
+    "require": {
+        "stripe/stripe-php": "^23.1"
+    }
+}

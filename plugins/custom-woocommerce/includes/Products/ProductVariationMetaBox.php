@@ -320,29 +320,29 @@ class ProductVariationMetaBox
                         </td>
                     </tr>
 
-                    <tr>
-                        <th>
-                            <label>
-                                <?php esc_html_e('Variation Image', 'custom-woocommerce'); ?>
-                            </label>
-                        </th>
-                        <td>
-                            <div id="cwc-variation-image-preview"></div>
+                        <tr>
+                            <th>
+                                <label>
+                                    <?php esc_html_e('Variation Image', 'custom-woocommerce'); ?>
+                                </label>
+                            </th>
+                            <td>
+                                <div id="cwc-variation-image-preview"></div>
 
-                            <input
-                                type="hidden"
-                                id="cwc-variation-image-id"
-                                name="variation_image_id"
-                                value=""
-                            >
+                                <input
+                                    type="hidden"
+                                    id="cwc-variation-image-id"
+                                    name="variation_image_id"
+                                    value=""
+                                >
 
-                            <button
-                                type="button"
-                                class="button"
-                                id="cwc-upload-variation-image"
-                            >
-                                <?php esc_html_e('Select Variation Image', 'custom-woocommerce'); ?>
-                            </button>
+                                <button
+                                    type="button"
+                                    class="button"
+                                    id="cwc-upload-variation-image"
+                                >
+                                    <?php esc_html_e('Select Variation Image', 'custom-woocommerce'); ?>
+                                </button>
 
                             <button
                                 type="button"
@@ -466,6 +466,8 @@ class ProductVariationMetaBox
  */
 public function create_variation(): void
 {
+    error_log('CREATE_VARIATION METHOD CALLED');
+    error_log('POST DATA: ' . print_r($_POST, true));
     $product_id = isset($_POST['product_id'])
         ? absint($_POST['product_id'])
         : 0;

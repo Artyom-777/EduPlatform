@@ -37,10 +37,10 @@ class AssetManager
             CWC_VERSION
         );
 
-        wp_enqueue_script(      
+        wp_enqueue_script(
             'cwc-admin',
             CWC_PLUGIN_URL . 'assets/js/admin.js',
-            [],
+            ['jquery', 'media-editor', 'media-views'],
             CWC_VERSION,
             true
         );
@@ -63,12 +63,24 @@ class AssetManager
             is_page() &&
             get_page_template_slug(get_queried_object_id()) === 'cwc-cart.php'
         );
+
+        $is_checkout_page = (
+            is_page() &&
+            get_page_template_slug(get_queried_object_id()) === 'cwc-checkout.php'
+        );
+
+        $is_thank_you_page = (
+            is_page() &&
+            get_page_template_slug(get_queried_object_id()) === 'cwc-thank-you.php'
+        );
     
         // Load assets only on supported pages.
         if (
             !is_singular('cwc_product') &&
             !$is_product_catalog_page &&
-            !$is_cart_page
+            !$is_cart_page &&
+            !$is_checkout_page &&
+            !$is_thank_you_page
         ) {
             return;
         }
@@ -95,6 +107,51 @@ class AssetManager
             CWC_VERSION,
             true
         );
+
+        if ($is_thank_you_page) {
+            wp_enqueue_script(
+                'cwc-thank-you',
+                CWC_PLUGIN_URL . 'assets/js/thank-you.js',
+                [],
+                CWC_VERSION,
+                true
+            );
+        
+            wp_localize_script('cwc-thank-you', 'cwcThankYou', [
+                'ajaxUrl' => admin_url('admin-ajax.php'),
+                'nonce'   => wp_create_nonce('cwc_create_payment_intent'),
+            ]);
+        }
+
+        // Load Stripe.js and checkout script only on Checkout page.
+        if ($is_checkout_page) {
+            wp_enqueue_script(
+                'stripe-js',
+                'https://js.stripe.com/v3/',
+                [],
+                null,
+                false
+            );
+
+            wp_enqueue_script(
+                'cwc-checkout',
+                CWC_PLUGIN_URL . 'assets/js/checkout.js',
+                ['stripe-js'],
+                CWC_VERSION,
+                true
+            );
+
+            $thank_you_page = get_page_by_path('thank-you');
+
+            wp_localize_script('cwc-checkout', 'cwcCheckout', [
+                'ajaxUrl' => admin_url('admin-ajax.php'),
+                'nonce'   => wp_create_nonce('cwc_create_payment_intent'),
+                'publishableKey' => CWC_STRIPE_PUBLISHABLE_KEY,
+                'thankYouUrl' => $thank_you_page
+                    ? get_permalink($thank_you_page)
+                    : '',
+            ]);
+        }
 
         wp_localize_script('cwc-frontend', 'cwcCart', [
             'ajaxUrl' => admin_url('admin-ajax.php'),

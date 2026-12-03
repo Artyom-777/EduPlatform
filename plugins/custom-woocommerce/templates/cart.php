@@ -168,8 +168,10 @@ $cart_totals = is_array($cart_totals) ? $cart_totals : [];
                         </strong>
                     </div>
 
-                    <a href="#"
-                       class="cwc-checkout-button">
+                    <a
+                        href="<?php echo esc_url(get_permalink(get_page_by_path('checkout'))); ?>"
+                        class="cwc-checkout-button"
+                    >
                         <?php esc_html_e('Proceed to Checkout', 'custom-woocommerce'); ?>
                     </a>
 

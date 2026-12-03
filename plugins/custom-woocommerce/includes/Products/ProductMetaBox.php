@@ -342,11 +342,46 @@ class ProductMetaBox
             $product_type = 'simple';
         }
 
+        $old_product_type = get_post_meta(
+            $post_id,
+            '_cwc_product_type',
+            true
+        );
+
         update_post_meta(
             $post_id,
             '_cwc_product_type',
             $product_type
         );
+
+        if (
+            $old_product_type === 'variable' &&
+            $product_type === 'simple'
+        ) {
+            // Delete all product variations.
+            $variation_manager = new ProductVariation();
+        
+            $variation_manager->delete_product_variations(
+                $post_id,
+                get_post($post_id)
+            );
+        
+            // Delete product-specific attributes.
+            delete_post_meta(
+                $post_id,
+                '_cwc_variable_product_attributes'
+            );
+        
+            delete_post_meta(
+                $post_id,
+                '_cwc_simple_product_attributes'
+            );
+        
+            delete_post_meta(
+                $post_id,
+                '_cwc_product_attributes'
+            );
+        }
 
         // Save product featured image.
         if (isset($_POST['cwc_product_image_id'])) {

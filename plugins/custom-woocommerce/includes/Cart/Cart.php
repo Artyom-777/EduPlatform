@@ -77,26 +77,28 @@ class Cart
 
         // Validate variable product.
         elseif ($product_type === 'variable') {
-            if ($variation_id <= 0) {
-                return false;
-            }
 
-            $variation = $this->variation_manager->get_variation(
-                $variation_id
-            );
-
-            if (
-                !$variation ||
-                (int) $variation['parent_product_id'] !== $product_id
-            ) {
-                return false;
+            if ($variation_id > 0) {
+                $variation = $this->variation_manager->get_variation(
+                    $variation_id
+                );
+        
+                if (
+                    !$variation ||
+                    (int) $variation['parent_product_id'] !== $product_id
+                ) {
+                    return false;
+                }
+        
+                if (!$this->has_variation_stock($variation, $quantity)) {
+                    return false;
+                }
+            } else {
+                // Add the main variable product without selecting a variation.
+                if (!$this->has_stock($product_id, $quantity)) {
+                    return false;
+                }
             }
-
-            if (!$this->has_variation_stock($variation, $quantity)) {
-                return false;
-            }
-        } else {
-            return false;
         }
 
         $items = $this->get_items();
@@ -117,12 +119,17 @@ class Cart
             if (!$this->has_stock($product_id, $new_quantity)) {
                 return false;
             }
-        } elseif ($product_type === 'variable' && is_array($variation)) {
-            if (!$this->has_variation_stock($variation, $new_quantity)) {
-                return false;
+        } elseif ($product_type === 'variable') {
+
+            if (is_array($variation)) {
+                if (!$this->has_variation_stock($variation, $new_quantity)) {
+                    return false;
+                }
+            } else {
+                if (!$this->has_stock($product_id, $new_quantity)) {
+                    return false;
+                }
             }
-        } else {
-            return false;
         }
 
         $items[$cart_item_key] = [
@@ -288,5 +295,12 @@ class Cart
         }
 
         return $count;
+    }
+    /**
+     * Get current session key.
+     */
+    public function get_session_key(): string
+    {
+        return $this->session->get_session_key();
     }
 }

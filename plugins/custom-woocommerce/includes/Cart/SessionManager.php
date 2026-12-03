@@ -20,6 +20,18 @@ class SessionManager
     {
         global $wpdb;
 
+        $request_uri = wp_parse_url(
+            $_SERVER['REQUEST_URI'] ?? '',
+            PHP_URL_PATH
+        );
+        
+        if (
+            is_string($request_uri) &&
+            untrailingslashit($request_uri) === '/wp-json/cwc/v1/stripe-webhook'
+        ) {
+            return;
+        }
+
         $session_key = isset($_COOKIE[self::COOKIE_NAME])
             ? sanitize_text_field(wp_unslash($_COOKIE[self::COOKIE_NAME]))
             : '';
@@ -78,6 +90,13 @@ class SessionManager
      */
     private function create_session(): void
     {
+        error_log(
+            'CWC NEW SESSION: ' . wp_json_encode([
+                'uri' => $_SERVER['REQUEST_URI'] ?? '',
+                'cookie_present' => isset($_COOKIE[self::COOKIE_NAME]),
+                'time' => current_time('mysql'),
+            ])
+        );
         global $wpdb;
 
         $this->session_key = wp_generate_password(64, false, false);
@@ -219,4 +238,53 @@ class SessionManager
     {
         return $this->session_data;
     }
+
+/**
+ * Clear cart for a specific session.
+ */
+public static function clear_cart_by_session_key(string $session_key): bool
+{
+    global $wpdb;
+
+    if (!preg_match('/^[a-zA-Z0-9]{64}$/', $session_key)) {
+        return false;
+    }
+
+    $table = $wpdb->prefix . 'cwc_sessions';
+
+    $session = $wpdb->get_row(
+        $wpdb->prepare(
+            "SELECT session_value FROM {$table} WHERE session_key = %s",
+            $session_key
+        ),
+        ARRAY_A
+    );
+
+    if (!$session) {
+        return false;
+    }
+
+    $session_data = json_decode($session['session_value'], true);
+
+    if (!is_array($session_data)) {
+        return false;
+    }
+
+    unset($session_data['cart']);
+
+    $updated = $wpdb->update(
+        $table,
+        [
+            'session_value' => wp_json_encode($session_data),
+        ],
+        [
+            'session_key' => $session_key,
+        ],
+        ['%s'],
+        ['%s']
+    );
+
+    return $updated !== false;
+}
+
 }

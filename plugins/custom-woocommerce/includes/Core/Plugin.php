@@ -24,6 +24,9 @@ use CustomWooCommerce\Cart\SessionManager;
 use CustomWooCommerce\Cart\Cart;
 use CustomWooCommerce\Cart\CartController;
 use CustomWooCommerce\Frontend\CartPageTemplate;
+use CustomWooCommerce\Frontend\CheckoutPageTemplate;
+use CustomWooCommerce\Payment\PaymentController;
+use CustomWooCommerce\Checkout\CheckoutController;
 
 defined('ABSPATH') || exit;
 
@@ -108,7 +111,7 @@ class Plugin
             'save_post_cwc_product',
             new ProductMetaBox(),
             'save',
-            10,
+            20,
             1
         );
 
@@ -324,8 +327,84 @@ class Plugin
             'load_page_template'
         );
 
+        $checkout_template = new CheckoutPageTemplate();
+        add_filter(
+            'theme_page_templates',
+            [$checkout_template, 'register_page_template']
+        );
+
+        add_filter(
+            'template_include',
+            [$checkout_template, 'load_page_template']
+        );
+
+        $thank_you_template = new \CustomWooCommerce\Frontend\ThankYouPageTemplate();
+        add_filter(
+            'theme_page_templates',
+            [$thank_you_template, 'register_page_template']
+        );
+
+        add_filter(
+            'template_include',
+            [$thank_you_template, 'load_page_template']
+        );
+
         // Initialize Cart Controller.
         $cart_controller = new CartController($this->cart);
+
+        // Initialize Payment Controller.
+        $payment_controller = new PaymentController($this->cart);
+
+        // Initialize Stripe Webhook Controller.
+        $webhook_controller = new \CustomWooCommerce\Payment\StripeWebhookController();
+
+        $this->hook_manager->add_action(
+            'rest_api_init',
+            $webhook_controller,
+            'register_route'
+        );
+
+        // Initialize Checkout Controller.
+        $checkout_controller = new CheckoutController($this->cart);
+
+        // Create order from checkout form.
+        $this->hook_manager->add_action(
+            'wp_ajax_cwc_create_order',
+            $checkout_controller,
+            'create_order'
+        );
+
+        $this->hook_manager->add_action(
+            'wp_ajax_nopriv_cwc_create_order',
+            $checkout_controller,
+            'create_order'
+        );
+
+        // Check order payment status.
+        $this->hook_manager->add_action(
+            'wp_ajax_cwc_check_order_status',
+            $checkout_controller,
+            'check_order_status'
+        );
+
+        $this->hook_manager->add_action(
+            'wp_ajax_nopriv_cwc_check_order_status',
+            $checkout_controller,
+            'check_order_status'
+        );
+
+        // Create Stripe PaymentIntent.
+        $this->hook_manager->add_action(
+            'wp_ajax_cwc_create_payment_intent',
+            $payment_controller,
+            'create_payment_intent'
+        );
+
+        $this->hook_manager->add_action(
+            'wp_ajax_nopriv_cwc_create_payment_intent',
+            $payment_controller,
+            'create_payment_intent'
+        );
 
         // Add to Cart.
         $this->hook_manager->add_action(
@@ -364,6 +443,14 @@ class Plugin
             'wp_ajax_nopriv_cwc_remove_from_cart',
             $cart_controller,
             'remove_from_cart'
+        );
+
+        $this->hook_manager->add_action(
+            'before_delete_post',
+            new ProductVariation(),
+            'delete_product_variations',
+            10,
+            2
         );
 
         new ProductQuickView();
