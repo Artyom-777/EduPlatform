@@ -30,11 +30,15 @@ class AssetManager
             wp_enqueue_media();
         }
 
+        $admin_css_path = CWC_PLUGIN_DIR . 'assets/css/admin.css';
+
         wp_enqueue_style(
             'cwc-admin',
             CWC_PLUGIN_URL . 'assets/css/admin.css',
             [],
-            CWC_VERSION
+            file_exists($admin_css_path)
+                ? (string) filemtime($admin_css_path)
+                : CWC_VERSION
         );
 
         wp_enqueue_script(

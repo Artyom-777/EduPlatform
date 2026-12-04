@@ -23,6 +23,7 @@ class Tables
         $order_transactions_table = $wpdb->prefix . 'cwc_order_transactions';
         $orders_meta_table = $wpdb->prefix . 'cwc_orders_meta';
         $stripe_events_table = $wpdb->prefix . 'cwc_stripe_events';
+        $user_carts_table = $wpdb->prefix . 'cwc_user_carts';
 
         return [
 
@@ -38,6 +39,18 @@ class Tables
                     KEY session_expiry (session_expiry)
                 ) $charset_collate;
             ",
+
+            // Logged-in user carts.
+                'user_carts' => "
+                CREATE TABLE {$user_carts_table} (
+                    cart_id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+                    user_id bigint(20) unsigned NOT NULL,
+                    cart_data longtext NOT NULL,
+                    updated_at datetime NOT NULL,
+                    PRIMARY KEY  (cart_id),
+                    UNIQUE KEY user_id (user_id)
+                ) $charset_collate;
+                ",
 
             // Global product attributes.
             'attributes' => "
@@ -93,8 +106,8 @@ class Tables
             KEY user_id (user_id),
             KEY customer_email (customer_email),
             KEY payment_status (payment_status),
-            KEY stripe_payment_intent_id (stripe_payment_intent_id)
-            KEY session_key (session_key),
+            KEY stripe_payment_intent_id (stripe_payment_intent_id),
+            KEY session_key (session_key)
         ) $charset_collate;
         ",
             // Order items table.

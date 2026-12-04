@@ -7,6 +7,7 @@ use CustomWooCommerce\Orders\OrderTransactionManager;
 use Stripe\Webhook;
 use Stripe\Exception\SignatureVerificationException;
 use CustomWooCommerce\Cart\SessionManager;
+use CustomWooCommerce\Orders\OrderItemManager;
 
 defined('ABSPATH') || exit;
 
@@ -14,11 +15,13 @@ class StripeWebhookController
 {
     private OrderManager $order_manager;
     private OrderTransactionManager $transaction_manager;
+    private OrderItemManager $order_item_manager;
 
     public function __construct()
     {
         $this->order_manager = new OrderManager();
         $this->transaction_manager = new OrderTransactionManager();
+        $this->order_item_manager = new OrderItemManager();
     }
 
     /**
@@ -188,6 +191,12 @@ class StripeWebhookController
             $order_status = 'canceled';
         }
 
+        
+
+        global $wpdb;
+
+        $wpdb->query('START TRANSACTION');
+        
         $updated = $this->transaction_manager->update_status(
             (int) $transaction['transaction_id'],
             $transaction_status,
@@ -199,51 +208,99 @@ class StripeWebhookController
         );
 
         if (!$updated) {
+            $wpdb->query('ROLLBACK');
+        
             return new \WP_REST_Response(
                 ['message' => 'Unable to update payment transaction.'],
                 500
             );
         }
 
-        $order_updated = $this->order_manager->update_payment_status(
-            (int) $order['order_id'],
-            $order_status
-        );
+        $order_id = (int) $order['order_id'];
 
-        // Clear the cart only after successful payment.
         if ($event->type === 'payment_intent.succeeded') {
-            $session_key = (string) ($order['session_key'] ?? '');
-
-            if ($session_key !== '') {
-                $cleared = SessionManager::clear_cart_by_session_key(
-                    $session_key
+            // Mark the order as paid only once.
+            $order_updated = $this->order_manager->mark_paid_once($order_id);
+        
+            if ($order_updated) {
+                // Reduce stock only on the first successful payment.
+                $stock_reduced = $this->order_item_manager->reduce_order_stock(
+                    $order_id
                 );
-
-                if (!$cleared) {
+        
+                if (!$stock_reduced) {
+                    $wpdb->query('ROLLBACK');
+        
                     error_log(
-                        'CWC Webhook: Unable to clear cart for order ' .
-                        (int) $order['order_id']
+                        'CWC Webhook: Unable to reduce stock for order ' . $order_id
+                    );
+        
+                    return new \WP_REST_Response(
+                        ['message' => 'Unable to reduce order stock.'],
+                        500
+                    );
+                }
+            } else {
+                // Repeated success event: verify that the order is already paid.
+                $latest_order = $this->order_manager->get_order($order_id);
+        
+                if (($latest_order['payment_status'] ?? '') !== 'paid') {
+                    $wpdb->query('ROLLBACK');
+        
+                    return new \WP_REST_Response(
+                        ['message' => 'Unable to update order payment status.'],
+                        500
                     );
                 }
             }
-        }
-
-        if (!$order_updated) {
-            // A previously paid order is valid for a repeated success event.
-            $latest_order = $this->order_manager->get_order(
-                (int) $order['order_id']
-            );
-
-            if (
-                ($latest_order['payment_status'] ?? '') !== $order_status
-            ) {
-                return new \WP_REST_Response(
-                    ['message' => 'Unable to update order payment status.'],
-                    500
+        
+            // Commit payment and stock changes before clearing the cart.
+            $wpdb->query('COMMIT');
+        
+            // Clear the cart only after successful payment.
+            $session_key = (string) ($order['session_key'] ?? '');
+        
+            if ($session_key !== '') {
+                $cleared = SessionManager::clear_cart_by_session_key($session_key);
+        
+                if (!$cleared) {
+                    error_log(
+                        'CWC Webhook: Unable to clear cart for order ' . $order_id
+                    );
+                }
+            }
+        
+            $user_id = (int) ($order['user_id'] ?? 0);
+        
+            if ($user_id > 0) {
+                update_user_meta(
+                    $user_id,
+                    '_cwc_clear_cart_after_payment',
+                    1
                 );
             }
+        } else {
+            $order_updated = $this->order_manager->update_payment_status(
+                $order_id,
+                $order_status
+            );
+        
+            if (!$order_updated) {
+                $latest_order = $this->order_manager->get_order($order_id);
+        
+                if (($latest_order['payment_status'] ?? '') !== $order_status) {
+                    $wpdb->query('ROLLBACK');
+        
+                    return new \WP_REST_Response(
+                        ['message' => 'Unable to update order payment status.'],
+                        500
+                    );
+                }
+            }
+        
+            $wpdb->query('COMMIT');
         }
-
+        
         return new \WP_REST_Response(
             ['received' => true],
             200

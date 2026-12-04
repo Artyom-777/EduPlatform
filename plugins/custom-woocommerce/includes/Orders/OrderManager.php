@@ -381,5 +381,91 @@ class OrderManager
         return $value !== null ? (string) $value : null;
     }
 
+    /**
+     * Mark an order as paid only once.
+     *
+     * @param int $order_id
+     * @return bool
+     */
+    public function mark_paid_once(int $order_id): bool
+    {
+        global $wpdb;
+
+        if ($order_id <= 0) {
+            return false;
+        }
+
+        $table = $wpdb->prefix . 'cwc_orders';
+
+        $updated = $wpdb->query(
+            $wpdb->prepare(
+                "UPDATE {$table}
+                SET payment_status = %s,
+                    paid_at = %s
+                WHERE order_id = %d
+                AND payment_status = %s",
+                'paid',
+                current_time('mysql', true),
+                $order_id,
+                'pending'
+            )
+        );
+
+        return $updated === 1;
+    }
+
+    /**
+     * Retrieve all orders.
+     *
+     * @return array
+     */
+    /**
+     * Retrieve paginated orders.
+     *
+     * @param int $per_page
+     * @param int $page
+     * @return array
+     */
+    public function get_orders(int $per_page = 20, int $page = 1): array
+    {
+        global $wpdb;
+
+        $table = $wpdb->prefix . 'cwc_orders';
+
+        $per_page = max(1, min(100, $per_page));
+        $page = max(1, $page);
+
+        $offset = ($page - 1) * $per_page;
+
+        return $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT *
+                FROM {$table}
+                ORDER BY created_at DESC, order_id DESC
+                LIMIT %d OFFSET %d",
+                $per_page,
+                $offset
+            ),
+            ARRAY_A
+        ) ?: [];
+    }
+
+
+    /**
+     * Get total number of orders.
+     *
+     * @return int
+     */
+    public function get_orders_count(): int
+    {
+        global $wpdb;
+
+        $table = $wpdb->prefix . 'cwc_orders';
+
+        return (int) $wpdb->get_var(
+            "SELECT COUNT(*) FROM {$table}"
+        );
+    }
+
 
 }

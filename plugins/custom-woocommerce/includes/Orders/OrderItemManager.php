@@ -25,7 +25,7 @@ class OrderItemManager
         }
 
         $table = $wpdb->prefix . 'cwc_order_items';
-
+        
         foreach ($items as $item) {
             $product_id = absint($item['product_id'] ?? 0);
             $variation_id = absint($item['variation_id'] ?? 0);
@@ -116,4 +116,104 @@ class OrderItemManager
 
         return true;
     }
+
+    /**
+     * Retrieve all items belonging to an order.
+     *
+     * @param int $order_id
+     * @return array
+     */
+    public function get_order_items(int $order_id): array
+    {
+        global $wpdb;
+
+        if ($order_id <= 0) {
+            return [];
+        }
+
+        $table = $wpdb->prefix . 'cwc_order_items';
+
+        return $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT
+                    product_id,
+                    variation_id,
+                    product_name,
+                    quantity,
+                    regular_price,
+                    sale_price,
+                    discount_amount,
+                    line_total
+                FROM {$table}
+                WHERE order_id = %d",
+                $order_id
+            ),
+            ARRAY_A
+        ) ?: [];
+    }
+
+    /**
+ * Reduce stock for all products in an order.
+ *
+ * @param int $order_id
+ * @return bool
+ */
+public function reduce_order_stock(int $order_id): bool
+{
+    global $wpdb;
+
+    $items = $this->get_order_items($order_id);
+
+    if (empty($items)) {
+        return false;
+    }
+
+    $table = $wpdb->postmeta;
+
+    foreach ($items as $item) {
+        $product_id   = (int) $item['product_id'];
+        $variation_id = (int) ($item['variation_id'] ?? 0);
+        $quantity     = (int) $item['quantity'];
+
+        if ($quantity <= 0) {
+            return false;
+        }
+
+        // Variation: use its own stock quantity.
+        if ($variation_id > 0) {
+            $stock_post_id = $variation_id;
+            $stock_meta_key = '_cwc_variation_stock_quantity';
+        } else {
+            // Simple product: reduce stock only when stock management is enabled.
+            if (get_post_meta($product_id, '_cwc_manage_stock', true) !== 'yes') {
+                continue;
+            }
+
+            $stock_post_id = $product_id;
+            $stock_meta_key = '_cwc_stock_quantity';
+        }
+
+        $updated = $wpdb->query(
+            $wpdb->prepare(
+                "UPDATE {$table}
+                SET meta_value = CAST(meta_value AS UNSIGNED) - %d
+                WHERE post_id = %d
+                AND meta_key = %s
+                AND CAST(meta_value AS UNSIGNED) >= %d
+                LIMIT 1",
+                $quantity,
+                $stock_post_id,
+                $stock_meta_key,
+                $quantity
+            )
+        );
+
+        if ($updated !== 1) {
+            return false;
+        }
+    }
+
+    return true;
+}   
+
 }

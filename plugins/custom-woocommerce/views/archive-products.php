@@ -17,15 +17,72 @@ $product_query = new WP_Query([
 
 <div class="cwc-shop-container">
 
-    <header class="cwc-shop-header">
-        <h1 class="cwc-shop-title">
-            <?php esc_html_e('Our Products', 'custom-woocommerce'); ?>
-        </h1>
 
-        <p class="cwc-shop-description">
-            <?php esc_html_e('Explore our products.', 'custom-woocommerce'); ?>
-        </p>
-    </header>
+<?php
+$cart_pages = get_posts([
+    'post_type'      => 'page',
+    'post_status'    => 'publish',
+    'posts_per_page' => 1,
+    'meta_key'       => '_wp_page_template',
+    'meta_value'     => 'cwc-cart.php',
+]);
+
+$cart_url = !empty($cart_pages)
+    ? get_permalink($cart_pages[0]->ID)
+    : '';
+?>
+
+<header class="cwc-shop-header">
+
+    <div class="cwc-shop-header-content">
+        <div class="cwc-shop-heading">
+            <h1 class="cwc-shop-title">
+                <?php esc_html_e('Our Products', 'custom-woocommerce'); ?>
+            </h1>
+
+            <p class="cwc-shop-description">
+                <?php esc_html_e('Explore our products.', 'custom-woocommerce'); ?>
+            </p>
+        </div>
+
+        <?php if ($cart_url) : ?>
+            <a
+                href="<?php echo esc_url($cart_url); ?>"
+                class="cwc-shop-cart-button"
+                aria-label="<?php esc_attr_e('Go to cart', 'custom-woocommerce'); ?>"
+            >
+                <svg
+                    class="cwc-shop-cart-icon"
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="22"
+                    height="22"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                >
+                    <circle cx="9" cy="21" r="1"/>
+                    <circle cx="20" cy="21" r="1"/>
+                    <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+                </svg>
+
+                <span>
+                    <?php esc_html_e('Go to cart', 'custom-woocommerce'); ?>
+                </span>
+
+                <span class="cwc-shop-cart-arrow" aria-hidden="true">
+                    →
+                </span>
+            </a>
+        <?php endif; ?>
+
+    </div>
+
+</header>
+
 
     <?php if ($product_query->have_posts()) : ?>
 
@@ -166,25 +223,6 @@ $product_query = new WP_Query([
                                         <?php esc_html_e('Out of stock', 'custom-woocommerce'); ?>
                                     </button>
 
-                                <?php elseif ($product_type === 'simple') : ?>
-
-                                    <button
-                                        type="button"
-                                        class="cwc-add-to-cart"
-                                        data-product-id="<?php echo esc_attr($product_id); ?>"
-                                    >
-                                        <?php esc_html_e('Add to cart', 'custom-woocommerce'); ?>
-                                    </button>
-
-                                <?php elseif ($product_type === 'variable') : ?>
-
-                                    <a
-                                        href="<?php echo esc_url(get_permalink($product_id)); ?>"
-                                        class="cwc-select-options"
-                                    >
-                                        <?php esc_html_e('Select options', 'custom-woocommerce'); ?>
-                                    </a>
-
                                 <?php endif; ?>
 
                                 </article>
@@ -264,7 +302,39 @@ $product_query = new WP_Query([
                             <div
                                 class="cwc-quick-view-quantity"
                                 data-role="product-quantity"
-                            ></div>
+                            >
+                                <div class="cwc-available-stock">
+                                    Available quantity:
+                                    <span class="cwc-available-stock-value">0</span>
+                                </div>
+
+                                <div class="cwc-quantity-selector">
+                                    <button
+                                        type="button"
+                                        class="cwc-quantity-decrease"
+                                        aria-label="Decrease quantity"
+                                    >
+                                        &minus;
+                                    </button>
+
+                                    <input
+                                        type="number"
+                                        class="cwc-quantity-input"
+                                        value="1"
+                                        min="1"
+                                        step="1"
+                                        aria-label="Product quantity"
+                                    >
+
+                                    <button
+                                        type="button"
+                                        class="cwc-quantity-increase"
+                                        aria-label="Increase quantity"
+                                    >
+                                        &plus;
+                                    </button>
+                                </div>
+                            </div>
 
                             <div
                                 class="cwc-quick-view-attributes"
@@ -287,12 +357,21 @@ $product_query = new WP_Query([
                             data-role="product-variations"
                         ></div>
 
+                        </div>
+
+                        <div class="cwc-quick-view-cart-actions">
+
                         <button
                             type="button"
                             class="cwc-quick-view-add-to-cart"
                             data-product-id=""
                         >
-                            <?php esc_html_e('Add to cart', 'custom-woocommerce'); ?>
+                            <span class="cwc-quick-view-cart-button-text">
+                                <?php esc_html_e('Add to cart', 'custom-woocommerce'); ?>
+                            </span>
+                            <span class="cwc-quick-view-cart-button-icon" aria-hidden="true">
+                                →
+                            </span>
                         </button>
 
                     </div>

@@ -11,7 +11,7 @@ $order_id = isset($_GET['order_id'])
     : 0;
 
 $checkout_token = isset($_GET['key'])
-    ? sanitize_text_field(wp_unslash($_GET['key']))
+    ? sanitize_text_field(wp_unslash($_GET['key'])) 
     : '';
 
 $order = null;
@@ -170,6 +170,26 @@ if (
                 </p>
 
             </div>
+
+
+            <div class="cwc-thank-you-actions">
+
+                <a
+                    href="<?php
+                        echo esc_url(
+                            get_post_type_archive_link('cwc_product')
+                            ?: home_url('/')
+                        );
+                    ?>"
+                    class="cwc-thank-you-shop-button"
+                >
+                    <?php esc_html_e('Continue Shopping', 'custom-woocommerce'); ?>
+
+                    <span aria-hidden="true">→</span>
+                </a>
+
+            </div>
+
 
         <?php endif; ?>
 

@@ -33,7 +33,7 @@ class ProductPostType
                 ],
                 'public'       => true,
                 'show_in_rest' => true,
-                'has_archive'  => false,
+                'has_archive'  => true,
                 'rewrite'      => [
                     'slug'       => 'products',
                     'with_front' => false,

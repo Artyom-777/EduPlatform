@@ -16,6 +16,22 @@
         const quantity = modal.querySelector(
             '.cwc-quick-view-quantity'
         );
+
+        const quantityInput = modal.querySelector(
+            '.cwc-quantity-input'
+        );
+        
+        const quantityDecrease = modal.querySelector(
+            '.cwc-quantity-decrease'
+        );
+        
+        const quantityIncrease = modal.querySelector(
+            '.cwc-quantity-increase'
+        );
+        
+        const availableStockValue = modal.querySelector(
+            '.cwc-available-stock-value'
+        );
     
         const addToCartButton = modal.querySelector(
             '.cwc-quick-view-add-to-cart'
@@ -39,7 +55,7 @@
             formData.append('action', 'cwc_add_to_cart');
             formData.append('nonce', cwcCart.nonce);
             formData.append('product_id', productId);
-            formData.append('quantity', 1);
+            formData.append('quantity', Number(quantityInput.value));
             formData.append('variation_id', selectedVariationId);
         
             addToCartButton.disabled = true;
@@ -73,6 +89,70 @@
         });
 
         let selectedVariationId = 0;
+
+        let availableStock = null;
+
+        function updateQuantity(stockQuantity) {
+            const stock = Number(stockQuantity);
+
+            availableStock = (
+                stockQuantity !== '' &&
+                stockQuantity !== null &&
+                Number.isFinite(stock) &&
+                stock >= 0
+            ) ? stock : null;
+
+            availableStockValue.textContent =
+                availableStock !== null ? String(availableStock) : '—';
+
+            if (availableStock !== null) {
+                quantityInput.max = availableStock;
+            } else {
+                quantityInput.removeAttribute('max');
+            }
+
+            quantityInput.value = '1';
+        }
+
+        quantityDecrease.addEventListener('click', function () {
+            const currentQuantity = Number(quantityInput.value) || 1;
+        
+            quantityInput.value = String(
+                Math.max(1, currentQuantity - 1)
+            );
+        });
+        
+        quantityIncrease.addEventListener('click', function () {
+            const currentQuantity = Number(quantityInput.value) || 1;
+        
+            const nextQuantity = currentQuantity + 1;
+        
+            if (
+                availableStock !== null &&
+                nextQuantity > availableStock
+            ) {
+                return;
+            }
+        
+            quantityInput.value = String(nextQuantity);
+        });
+        
+        quantityInput.addEventListener('change', function () {
+            let selectedQuantity = parseInt(quantityInput.value, 10);
+        
+            if (!Number.isFinite(selectedQuantity) || selectedQuantity < 1) {
+                selectedQuantity = 1;
+            }
+        
+            if (availableStock !== null) {
+                selectedQuantity = Math.min(
+                    selectedQuantity,
+                    availableStock
+                );
+            }
+        
+            quantityInput.value = String(selectedQuantity);
+        });
 
         const overlay = modal.querySelector('.cwc-quick-view-overlay');
         const closeButton = modal.querySelector('.cwc-quick-view-close');
@@ -219,9 +299,7 @@
 
             renderStock(stock, product.stock_status);
 
-            quantity.textContent = product.stock_quantity !== ''
-                ? 'Available quantity: ' + product.stock_quantity
-                : '';
+            updateQuantity(product.stock_quantity);
 
             renderPrice(
                 price,
@@ -319,11 +397,7 @@
         
                     renderStock(stock, variation.stock_status);
         
-                    quantity.textContent = variation.stock_quantity !== ''
-                        ? 'Available quantity: ' + variation.stock_quantity
-                        : '';
-        
-                    renderAttributes(variation.attribute_labels || []);
+                    updateQuantity(variation.stock_quantity);
                 });
         
                 variationsContainer.appendChild(button);

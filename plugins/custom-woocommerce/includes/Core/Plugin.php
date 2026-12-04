@@ -310,6 +310,25 @@ class Plugin
         // Create Cart instance.
         $this->cart = new Cart($session_manager);
 
+
+        // Save and restore logged-in user's cart.
+        $this->hook_manager->add_action(
+            'wp_login',
+            $this->cart,
+            'handle_user_login',
+            10,
+            2
+        );
+
+        $this->hook_manager->add_action(
+            'wp_logout',
+            $this->cart,
+            'handle_user_logout',
+            10,
+            1
+        );
+
+
         // Initialize Cart page template only after Cart exists.
         $cart_page_template = new CartPageTemplate($this->cart);
 
